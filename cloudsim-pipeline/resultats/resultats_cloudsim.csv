@@ -1,0 +1,12 @@
+experience;scenario;charge;ordonnancement;placement;hotes;coeurs_dwh;hotes_utilises;requetes;api_moy_s;api_moy_ecart_type;api_p95_s;sla_pct;dashboard_moy_s;etl_fin_s;ml_duree_s;makespan_s;cpu_pct;cout;heures_hote;cloudlets_perdus
+A;A1 charge normale;normale;TimeShared;repartition;2;4;2,0;887;0,220;0,003;0,341;100,0;4,035;190,8;80,0;299,8;14,9;24,76;0,1666;0
+A;A2 pic de charge;pic;TimeShared;repartition;2;4;2,0;1766;1,489;0,341;4,192;49,5;9,318;245,6;80,0;299,9;20,8;132,79;0,1666;0
+B;B1 TimeShared;pic;TimeShared;repartition;2;4;2,0;1766;1,489;0,341;4,192;49,5;9,318;245,6;80,0;299,9;20,8;132,79;0,1666;0
+B;B2 SpaceShared;pic;SpaceShared;repartition;2;4;2,0;1766;21,174;1,946;53,224;26,6;11,479;190,1;80,0;299,9;20,8;39,20;0,1666;0
+C;C1 repartition;pic;TimeShared;repartition;4;4;4,0;1766;1,489;0,341;4,192;49,5;9,318;245,6;80,0;299,9;10,4;132,79;0,3332;0
+C;C2 regroupement;pic;TimeShared;regroupement;4;4;2,0;1766;1,489;0,341;4,192;49,5;9,318;245,6;80,0;299,9;20,8;132,79;0,1666;0
+D;D1 1 hote;pic;TimeShared;repartition;1;4;1,0;1766;14,284;2,158;38,708;32,8;26,235;344,5;120,1;344,5;36,2;1470,60;0,0957;0
+D;D2 2 hotes;pic;TimeShared;repartition;2;4;2,0;1766;1,489;0,341;4,192;49,5;9,318;245,6;80,0;299,9;20,8;132,79;0,1666;0
+D;D3 4 hotes;pic;TimeShared;repartition;4;4;4,0;1766;1,489;0,341;4,192;49,5;9,318;245,6;80,0;299,9;10,4;132,79;0,3332;0
+E;E1 dwh 8 coeurs, 2 hotes;pic;TimeShared;repartition;2;8;2,0;1766;0,607;0,112;1,766;80,2;4,058;192,5;80,0;299,9;20,8;59,44;0,1666;0
+E;E2 dwh 8 coeurs, 4 hotes;pic;TimeShared;repartition;4;8;4,0;1766;0,607;0,112;1,766;80,2;4,058;192,5;80,0;299,9;10,4;59,44;0,3332;0

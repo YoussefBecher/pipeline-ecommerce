@@ -1,0 +1,16 @@
+# Jeu de donnees Olist (a telecharger sur Kaggle, voir README)
+data/*.csv
+data/*.zip
+
+# Dependances et builds
+node_modules/
+dist/
+__pycache__/
+*.pyc
+.venv/
+
+# Fichiers de l'editeur / du systeme
+.idea/
+.vscode/
+.DS_Store
+cloudsim-pipeline/bin/

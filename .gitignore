@@ -14,3 +14,4 @@ __pycache__/
 .vscode/
 .DS_Store
 cloudsim-pipeline/bin/
+pipeline-ecommerce-maj-*/

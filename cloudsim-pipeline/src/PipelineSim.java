@@ -54,19 +54,59 @@ public class PipelineSim {
 
     // ---------------- Charge de travail ----------------
     static final double DUREE_S = 300;          // fenetre d'arrivee des requetes
-    static final double TAUX_NORMAL = 3.0;      // requetes API par seconde
-    static final double TAUX_PIC = 15.0;        // requetes/s supplementaires pendant le pic
     static final double PIC_DEBUT = 100, PIC_FIN = 160;
     static final double SEUIL_SLA_S = 1.0;      // une requete est "satisfaite" si elle dure <= 1 s
 
-    static final long MI_ETL = 90000;           // lecture CSV + transformation (1 coeur ~ 90 s)
-    static final long MI_CHARGEMENT_DWH = 100000; // ecriture dans PostgreSQL
-    static final double T_CHARGEMENT = 90;
-    static final long MI_ML = 80000;            // entrainement des modeles
-    static final double T_ML = 190;
-    static final long MI_FRONT = 20, MI_API = 100, MI_DWH_REQ = 200;
-    static final long MI_DASH = 1500, MI_DWH_DASH = 4000;
-    static final double PERIODE_DASHBOARD = 10;
+    // ---- Parametres calibrables : valeurs par defaut = hypotheses d'ordre de grandeur.
+    // Ils sont remplaces par les mesures de calibration.properties s'il existe (voir mesurer.ps1).
+    // Durees de traitement en secondes sur UN coeur (1 s = 1000 MI) ; requetes en millisecondes.
+    static double etlS = 90;            // lecture CSV + transformation (service etl)
+    static double chargementS = 100;    // ecriture dans PostgreSQL (service dwh)
+    static double mlS = 80;             // entrainement des modeles (service ml-train)
+    static double frontMs = 20;         // service d'une requete : frontend (nginx)
+    static double apiMs = 100;          //                         api (FastAPI)
+    static double dwhMs = 200;          //                         requete SQL sur le dwh
+    static double dashS = 1.5;          // rafraichissement Streamlit : calcul du dashboard
+    static double dwhDashS = 4.0;       //                              requetes SQL du dashboard
+    static double tauxNormal = 3.0;     // requetes API par seconde
+    static double tauxPic = 15.0;       // requetes/s supplementaires pendant le pic
+    static double periodeDashboard = 10;
+    static String sourceCalibration = "valeurs par defaut (hypotheses)";
+
+    static long mi(double secondes) {
+        return Math.max(1, Math.round(secondes * MIPS_PAR_COEUR));
+    }
+
+    static void chargerCalibration(String fichier) throws java.io.IOException {
+        java.io.File f = new java.io.File(fichier);
+        if (!f.exists()) {
+            return;
+        }
+        java.util.Properties p = new java.util.Properties();
+        java.io.FileInputStream in = new java.io.FileInputStream(f);
+        try {
+            p.load(in);
+        } finally {
+            in.close();
+        }
+        etlS = lire(p, "etl_s", etlS);
+        chargementS = lire(p, "chargement_s", chargementS);
+        mlS = lire(p, "ml_s", mlS);
+        frontMs = lire(p, "front_ms", frontMs);
+        apiMs = lire(p, "api_ms", apiMs);
+        dwhMs = lire(p, "dwh_ms", dwhMs);
+        dashS = lire(p, "dashboard_s", dashS);
+        dwhDashS = lire(p, "dwh_dashboard_s", dwhDashS);
+        tauxNormal = lire(p, "taux_normal", tauxNormal);
+        tauxPic = lire(p, "taux_pic", tauxPic);
+        periodeDashboard = lire(p, "periode_dashboard_s", periodeDashboard);
+        sourceCalibration = "fichier " + fichier;
+    }
+
+    static double lire(java.util.Properties p, String cle, double defaut) {
+        String v = p.getProperty(cle);
+        return v == null || v.trim().isEmpty() ? defaut : Double.parseDouble(v.trim().replace(',', '.'));
+    }
 
     enum Ordonnancement { TIME_SHARED, SPACE_SHARED }
 
@@ -78,11 +118,13 @@ public class PipelineSim {
         final PlacementPolicy.Mode placement;
         final int hotes;
         final int coeursDwh;
+        final int coeursApi;
 
         Scenario(String experience, String nom, boolean pic, Ordonnancement ordo,
-                 PlacementPolicy.Mode placement, int hotes, int coeursDwh) {
+                 PlacementPolicy.Mode placement, int hotes, int coeursDwh, int coeursApi) {
             this.experience = experience;
             this.coeursDwh = coeursDwh;
+            this.coeursApi = coeursApi;
             this.nom = nom;
             this.pic = pic;
             this.ordo = ordo;
@@ -169,6 +211,7 @@ public class PipelineSim {
         List<Vm> vms = new ArrayList<Vm>();
         int[] coeurs = COEURS_PAR_DEFAUT.clone();
         coeurs[DWH] = s.coeursDwh;
+        coeurs[API] = s.coeursApi;
         for (int i = 0; i < SERVICES.length; i++) {
             CloudletScheduler ordo = s.ordo == Ordonnancement.TIME_SHARED
                     ? new CloudletSchedulerTimeShared() : new CloudletSchedulerSpaceShared();
@@ -181,20 +224,20 @@ public class PipelineSim {
         List<Groupe> groupes = new ArrayList<Groupe>();
 
         Groupe etl = new Groupe("ETL");
-        ajouter(broker, etl, ETL, MI_ETL, 0);
-        ajouter(broker, etl, DWH, MI_CHARGEMENT_DWH, T_CHARGEMENT);
+        ajouter(broker, etl, ETL, mi(etlS), 0);
+        ajouter(broker, etl, DWH, mi(chargementS), etlS);
         groupes.add(etl);
 
         Groupe ml = new Groupe("ML");
-        ajouter(broker, ml, ML, MI_ML, T_ML);
+        ajouter(broker, ml, ML, mi(mlS), etlS + chargementS);
         groupes.add(ml);
 
         List<Double> arrivees = new ArrayList<Double>();
-        for (double t : chargeAleatoire(alea, TAUX_NORMAL, 0, DUREE_S)) {
+        for (double t : chargeAleatoire(alea, tauxNormal, 0, DUREE_S)) {
             arrivees.add(t);
         }
         if (s.pic) {
-            for (double t : chargeAleatoire(alea, TAUX_PIC, PIC_DEBUT, PIC_FIN)) {
+            for (double t : chargeAleatoire(alea, tauxPic, PIC_DEBUT, PIC_FIN)) {
                 arrivees.add(t);
             }
         }
@@ -202,17 +245,22 @@ public class PipelineSim {
         for (double t : arrivees) {
             double facteur = 0.5 + alea.nextDouble(); // les requetes n'ont pas toutes le meme cout
             Groupe g = new Groupe("REQUETE");
-            ajouter(broker, g, FRONT, Math.round(MI_FRONT * facteur), t);
-            ajouter(broker, g, API, Math.round(MI_API * facteur), t);
-            ajouter(broker, g, DWH, Math.round(MI_DWH_REQ * facteur), t);
+            ajouter(broker, g, FRONT, mi(frontMs / 1000.0 * facteur), t);
+            ajouter(broker, g, API, mi(apiMs / 1000.0 * facteur), t);
+            ajouter(broker, g, DWH, mi(dwhMs / 1000.0 * facteur), t);
             groupes.add(g);
         }
-        for (double t = PERIODE_DASHBOARD; t < DUREE_S; t += PERIODE_DASHBOARD) {
+        for (double t = periodeDashboard; t < DUREE_S; t += periodeDashboard) {
             Groupe g = new Groupe("DASHBOARD");
-            ajouter(broker, g, DASH, MI_DASH, t);
-            ajouter(broker, g, DWH, MI_DWH_DASH, t);
+            ajouter(broker, g, DASH, mi(dashS), t);
+            ajouter(broker, g, DWH, mi(dwhDashS), t);
             groupes.add(g);
         }
+
+        // Tache factice (hors metriques) apres la derniere arrivee : CloudSim ne met a jour l'avancement
+        // des taches qu'a intervalles >= 0,1 s ; sans elle, les toutes dernieres requetes (de l'ordre de la
+        // milliseconde) pourraient rester "en cours" quand la simulation s'arrete.
+        broker.planifier(cloudlet(broker.getId(), FRONT, mi(1)), DUREE_S + 5);
 
         Log.disable();
         CloudSim.startSimulation();
@@ -298,32 +346,39 @@ public class PipelineSim {
     }
 
     static final String[] COLONNES = {"experience", "scenario", "charge", "ordonnancement", "placement",
-        "hotes", "coeurs_dwh", "hotes_utilises", "requetes", "api_moy_s", "api_moy_ecart_type", "api_p95_s",
+        "hotes", "coeurs_dwh", "coeurs_api", "hotes_utilises", "requetes", "api_moy_s", "api_moy_ecart_type", "api_p95_s",
         "sla_pct", "dashboard_moy_s", "etl_fin_s", "ml_duree_s", "makespan_s", "cpu_pct", "cout",
         "heures_hote", "cloudlets_perdus"};
 
     public static void main(String[] args) throws Exception {
         String sortie = args.length > 0 ? args[0] : "resultats/resultats_cloudsim.csv";
+        chargerCalibration(args.length > 1 ? args[1] : "calibration.properties");
+        System.out.println("Calibration : " + sourceCalibration);
+        System.out.printf("  etl %.1f s | chargement %.1f s | ml %.1f s | requete : front %.0f ms, api %.0f ms, dwh %.0f ms | %.1f req/s (+%.1f en pic)%n",
+                etlS, chargementS, mlS, frontMs, apiMs, dwhMs, tauxNormal, tauxPic);
         PlacementPolicy.Mode REP = PlacementPolicy.Mode.REPARTITION, REG = PlacementPolicy.Mode.REGROUPEMENT;
         Ordonnancement TS = Ordonnancement.TIME_SHARED, SS = Ordonnancement.SPACE_SHARED;
 
         List<Scenario> scenarios = Arrays.asList(
             // A. Charge normale / pic de charge
-            new Scenario("A", "A1 charge normale", false, TS, REP, 2, 4),
-            new Scenario("A", "A2 pic de charge", true, TS, REP, 2, 4),
+            new Scenario("A", "A1 charge normale", false, TS, REP, 2, 4, 2),
+            new Scenario("A", "A2 pic de charge", true, TS, REP, 2, 4, 2),
             // B. Politique d'ordonnancement des taches dans chaque VM (sous pic)
-            new Scenario("B", "B1 TimeShared", true, TS, REP, 2, 4),
-            new Scenario("B", "B2 SpaceShared", true, SS, REP, 2, 4),
+            new Scenario("B", "B1 TimeShared", true, TS, REP, 2, 4, 2),
+            new Scenario("B", "B2 SpaceShared", true, SS, REP, 2, 4, 2),
             // C. Politique de placement des VM (4 hotes disponibles, sous pic)
-            new Scenario("C", "C1 repartition", true, TS, REP, 4, 4),
-            new Scenario("C", "C2 regroupement", true, TS, REG, 4, 4),
+            new Scenario("C", "C1 repartition", true, TS, REP, 4, 4, 2),
+            new Scenario("C", "C2 regroupement", true, TS, REG, 4, 4, 2),
             // D. Passage a l'echelle : 1, 2, 4 hotes (sous pic)
-            new Scenario("D", "D1 1 hote", true, TS, REP, 1, 4),
-            new Scenario("D", "D2 2 hotes", true, TS, REP, 2, 4),
-            new Scenario("D", "D3 4 hotes", true, TS, REP, 4, 4),
+            new Scenario("D", "D1 1 hote", true, TS, REP, 1, 4, 2),
+            new Scenario("D", "D2 2 hotes", true, TS, REP, 2, 4, 2),
+            new Scenario("D", "D3 4 hotes", true, TS, REP, 4, 4, 2),
             // E. Renforcer le goulot d'etranglement : le service dwh passe de 4 a 8 coeurs
-            new Scenario("E", "E1 dwh 8 coeurs, 2 hotes", true, TS, REP, 2, 8),
-            new Scenario("E", "E2 dwh 8 coeurs, 4 hotes", true, TS, REP, 4, 8)
+            new Scenario("E", "E1 dwh 8 coeurs, 2 hotes", true, TS, REP, 2, 8, 2),
+            new Scenario("E", "E2 dwh 8 coeurs, 4 hotes", true, TS, REP, 4, 8, 2),
+            // F. Le goulot s'est-il deplace ? On renforce aussi le service api (2 -> 4 coeurs)
+            new Scenario("F", "F1 api 4 coeurs, 2 hotes", true, TS, REP, 2, 4, 4),
+            new Scenario("F", "F2 dwh 8 + api 4 coeurs, 4 hotes", true, TS, REP, 4, 8, 4)
         );
 
         Locale fr = Locale.FRANCE;
@@ -339,7 +394,7 @@ public class PipelineSim {
                 s.experience, s.nom, s.pic ? "pic" : "normale",
                 s.ordo == Ordonnancement.TIME_SHARED ? "TimeShared" : "SpaceShared",
                 s.placement == PlacementPolicy.Mode.REPARTITION ? "repartition" : "regroupement",
-                String.valueOf(s.hotes), String.valueOf(s.coeursDwh),
+                String.valueOf(s.hotes), String.valueOf(s.coeursDwh), String.valueOf(s.coeursApi),
                 String.format(fr, "%.1f", moyenne(essais, 0)),
                 String.format(fr, "%.0f", moyenne(essais, 1)),
                 String.format(fr, "%.3f", moyenne(essais, 2)),

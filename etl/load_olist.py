@@ -105,10 +105,12 @@ def charger(engine, tables):
 
 
 def main():
+    import time
     from sqlalchemy import create_engine
 
     engine = create_engine(os.environ["DB_URL"])
 
+    t0 = time.perf_counter()
     orders = pd.read_csv(D + "olist_orders_dataset.csv",
                          parse_dates=["order_purchase_timestamp",
                                       "order_delivered_customer_date",
@@ -123,7 +125,9 @@ def main():
                           parse_dates=["review_creation_date"])
 
     tables = transformer(orders, items, products, customers, trans, sellers, payments, reviews)
+    t1 = time.perf_counter()
     charger(engine, tables)
+    t2 = time.perf_counter()
 
     print("Tables chargees dans le DWH :")
     for nom, df in tables.items():
@@ -132,6 +136,9 @@ def main():
     for libelle, valeur in controles(tables).items():
         print(f"  {libelle:42s} {valeur}")
     print("ETL termine :", len(tables["fact_commandes"]), "lignes dans fact_commandes")
+    # Durees lues par mesurer.ps1 pour calibrer la simulation CloudSim
+    print(f"DUREE_ETL_TRANSFORMATION_S={t1 - t0:.1f}")
+    print(f"DUREE_ETL_CHARGEMENT_S={t2 - t1:.1f}")
 
 
 if __name__ == "__main__":

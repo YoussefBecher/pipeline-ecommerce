@@ -48,7 +48,7 @@ def serie_hebdo(df):
     df = df[(df["d"] >= DEBUT) & (df["d"] <= FIN)]
     groupe = df.set_index("d").resample("W-MON", label="left", closed="left")
     return pd.DataFrame({"ca": groupe["price"].sum(),
-                         "commandes": groupe["order_id"].nunique()})
+                         "commandes": groupe["order_id"].nunique().astype(float)})
 
 
 def variables(h):
@@ -84,7 +84,8 @@ def prevoir_futur(modele, h, horizon):
         vide = pd.DataFrame({"ca": [np.nan], "commandes": [np.nan]}, index=[date])
         x = variables(pd.concat([hist, vide])).iloc[[-1]][FEATURES]
         valeur = max(float(modele.predict(x)[0]), 0.0)
-        hist.loc[date] = [valeur, valeur / panier]
+        nouvelle = pd.DataFrame({"ca": [valeur], "commandes": [valeur / panier]}, index=[date])
+        hist = pd.concat([hist, nouvelle])
         lignes.append((date, valeur))
     return lignes
 
@@ -104,7 +105,7 @@ def entrainer(h):
     }
 
     mae_b, rmse_b = evaluer(y_test, X_test["lag1"])
-    resultats = [{"modele": "Baseline (semaine precedente)",
+    resultats = [{"modele": "Baseline (semaine précédente)",
                   "mae": mae_b, "rmse": rmse_b, "retenu": False}]
     predictions = {}
     for nom, m in modeles.items():
@@ -148,7 +149,10 @@ def entrainer(h):
 
 
 def main():
+    import time
     from sqlalchemy import create_engine
+
+    debut = time.perf_counter()
 
     engine = create_engine(os.environ["DB_URL"])
     df = pd.read_sql("SELECT date_commande::date AS d, price, order_id FROM fact_commandes", engine)
@@ -164,6 +168,7 @@ def main():
 
     print(metriques.round(1).to_string(index=False))
     print("Predictions ecrites dans fact_predictions :", len(table_pred), "lignes")
+    print(f"DUREE_ML_S={time.perf_counter() - debut:.1f}")
 
 
 if __name__ == "__main__":

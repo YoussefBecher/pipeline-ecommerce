@@ -1,0 +1,12 @@
+﻿CONTAINER ID   NAME                                 CPU %     MEM USAGE / LIMIT     MEM %     NET I/O           BLOCK I/O         PIDS
+9792898068cb   pipeline-ecommerce-frontend-1        0.00%     9.562MiB / 3.716GiB   0.25%     57.9kB / 683kB    18MB / 69.6kB     9
+9ac417e73252   pipeline-ecommerce-api-1             0.49%     30.98MiB / 3.716GiB   0.81%     158kB / 176kB     654MB / 27.3MB    2
+f1fab2155a71   pipeline-ecommerce-dwh-1             0.19%     185.8MiB / 3.716GiB   4.88%     53.6MB / 7.66MB   2.63GB / 399MB    11
+4d6fe3cd8095   soa-commande-service-soap-java-1     0.42%     81.95MiB / 3.716GiB   2.15%     1.78kB / 126B     3.74GB / 164MB    42
+a3b9b2bfa25e   soa-commande-service-rest-python-1   0.23%     5.656MiB / 3.716GiB   0.15%     2.55kB / 851B     1.07GB / 40MB     7
+6f17870b46ab   soa-commande-service-auth-python-1   0.00%     0B / 0B               0.00%     0B / 0B           0B / 0B           0
+f8870498a424   soa-oracle                           25.22%    1.306GiB / 3.716GiB   35.13%    108kB / 95.8kB    75.9GB / 1.09GB   87
+13a37fbbbe52   banking-db                           0.00%     4.773MiB / 3.716GiB   0.13%     1.95kB / 126B     182MB / 10MB      6
+9beea5dbf605   olist_ml_api                         0.28%     26.81MiB / 3.716GiB   0.70%     2kB / 126B        1.7GB / 56.8MB    9
+2c1a4452359d   olist_bi                             7.82%     1010MiB / 3.716GiB    26.53%    47.7kB / 43.6kB   8.02GB / 370MB    84
+0bfd8f0bf116   olist_dwh                            0.04%     26.7MiB / 3.716GiB    0.70%     45.3kB / 45.6kB   1.54GB / 8.7MB    6

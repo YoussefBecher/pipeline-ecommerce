@@ -164,22 +164,24 @@ la précision. Pistes : validation à origine glissante, plus d'historique, vari
 
 ## Simulation CloudSim 3.0.3
 
-Dans `cloudsim-pipeline/` : chaque service est modélisé par une VM, chaque tâche par un cloudlet.
-Cinq expériences (charge normale / pic, ordonnancement TimeShared / SpaceShared, placement répartition /
-regroupement, 1 / 2 / 4 hôtes, renforcement du service `dwh`), 5 répétitions chacune.
+Dans `cloudsim-pipeline/` : chaque service est modélisé par une VM, chaque tâche par un cloudlet, avec des durées
+**mesurées** sur le pipeline (`mesurer.ps1`). Six expériences (charge normale / pic, ordonnancement TimeShared /
+SpaceShared, placement répartition / regroupement, 1 / 2 / 4 hôtes, renforcement du `dwh`, renforcement de l'`api`),
+5 répétitions chacune.
 
 ![Résultats CloudSim](docs/cloudsim-resultats.png)
 
-Conclusions principales : le pic de charge fait chuter le taux de requêtes servies en moins d'une seconde
-de 100 % à 49,5 % ; le goulot d'étranglement est le service `dwh`, pas le nombre d'hôtes (passer de 2 à 4 hôtes
-n'apporte rien, alors que donner 8 cœurs au `dwh` fait passer ce taux à 80,2 %) ; le regroupement des VM
-donne les mêmes performances que la répartition avec moitié moins d'hôtes.
-Les durées de tâches sont des hypothèses à recalibrer : voir `cloudsim-pipeline/README.md`.
+Conclusions principales : le pic de charge fait chuter le taux de requêtes servies en moins d'une seconde de 98 % à 37 % ;
+le goulot d'étranglement est à deux étages (`api` puis `dwh`) : renforcer l'un des deux ne suffit pas, les deux ensemble
+ramènent ce taux à 97 % ; passer de 2 à 4 hôtes n'apporte rien et le regroupement des VM donne les mêmes performances que la
+répartition avec moitié moins d'hôtes. L'ETL passe l'essentiel de son temps à charger la base (198 s contre 6 s de
+transformation). Limites et détails (dont la sensibilité aux mesures) : `cloudsim-pipeline/README.md`.
 
 ## Structure du dépôt
 
 ```
 docker-compose.yml        orchestration des services
+mesurer.ps1               mesure les durées réelles du pipeline (calibration de CloudSim)
 data/                     CSV Olist (non versionnés)
 etl/                      load_olist.py : extraction, transformation, chargement, contrôles
 ml/                       train.py : prévision hebdomadaire

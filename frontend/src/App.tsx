@@ -319,10 +319,6 @@ export default function App() {
             </div>
           )}
         </Panneau>
-
-        <footer className="pb-6 text-center text-xs text-slate-500 dark:text-slate-400">
-          Données : jeu public Olist (Kaggle) · Pipeline Docker Compose : ETL · PostgreSQL · ML · FastAPI · React
-        </footer>
       </main>
     </div>
   );

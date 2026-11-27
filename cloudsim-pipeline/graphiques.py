@@ -12,12 +12,12 @@ sortie = sys.argv[2] if len(sys.argv) > 2 else "resultats/graphiques_cloudsim.pn
 df = pd.read_csv(entree, sep=";", decimal=",")
 # B1 = D2 = A2 (meme scenario, repete pour la lisibilite des tableaux) : on ne les trace qu'une fois
 df = df[~df["scenario"].isin(["B1 TimeShared", "D2 2 hotes"])].reset_index(drop=True)
-etiquettes = df["scenario"].str.replace(r"^[A-E]\d ", "", regex=True)
+etiquettes = df["scenario"].str.replace(r"^[A-F]\d ", "", regex=True)
 etiquettes = df["scenario"].str[:2] + " " + etiquettes
-couleurs = {"A": "#4f46e5", "B": "#0d9488", "C": "#d97706", "D": "#dc2626", "E": "#059669"}
+couleurs = {"A": "#4f46e5", "B": "#0d9488", "C": "#d97706", "D": "#dc2626", "E": "#059669", "F": "#7c3aed"}
 c = [couleurs[e] for e in df["experience"]]
 
-fig, axes = plt.subplots(1, 3, figsize=(16, 6), sharey=True)
+fig, axes = plt.subplots(1, 3, figsize=(16, 7), sharey=True)
 panneaux = [
     ("api_moy_s", "Temps de réponse moyen d'une requête (s)", True),
     ("api_p95_s", "Temps de réponse au 95e centile (s)", True),
